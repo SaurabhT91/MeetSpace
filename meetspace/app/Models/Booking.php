@@ -14,7 +14,7 @@ class Booking extends Model
 
     protected $fillable = ['duration', 'start_time','end_time', 'date', 'room_id', 'user_id'];
 
-    public function booking()
+    public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
     }

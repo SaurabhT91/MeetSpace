@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import { useSelector, useDispatch } from "react-redux";
+import { useDispatch } from "react-redux";
 import { useNavigate, Link } from "react-router-dom";
 import { setcampusAndRoomData } from "../slices/campus&roomSlice";
 import { useFetchCampusAndRoomDataQuery } from "../services/campus&roomInfoAPI";
 import BookMeetingRoom from "./bookRoom";
 
 function RoomData() {
-  const user = useSelector((state) => state.user);
   const dispatch = useDispatch();
   const [selectedRoomId, setSelectedRoomId] = useState(null);
 
@@ -58,14 +57,14 @@ function RoomData() {
               <td>
                 {
                   campusAndRoomData.campuses.find(
-                    (campus) => campus.id === room.campuses_id
+                    (campus) => campus.id === room.campus_id
                   )?.name
                 }
               </td>
               <td>
                 {
                   campusAndRoomData.campuses.find(
-                    (campus) => campus.id === room.campuses_id
+                    (campus) => campus.id === room.campus_id
                   )?.address
                 }
               </td>
@@ -79,7 +78,7 @@ function RoomData() {
       {selectedRoomId && (
         <div>
           <h2>Book Room</h2>
-          <BookMeetingRoom roomId={selectedRoomId} user={user} />
+          <BookMeetingRoom key={selectedRoomId} roomId={selectedRoomId} />
         </div>
       )}
     </div>

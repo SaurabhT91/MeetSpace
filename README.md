@@ -73,6 +73,13 @@ echo "VITE_API_URL=http://localhost:8000/api" > .env.local
 npm run dev                   # http://localhost:5173
 ```
 
+**Tests** (in-memory SQLite, no MySQL needed)
+```bash
+cd meetspace
+php artisan passport:keys     # once
+php artisan test
+```
+
 ## API overview
 
 | Method | Endpoint | Auth | Purpose |
@@ -89,11 +96,12 @@ npm run dev                   # http://localhost:5173
 
 ## Roadmap
 
-- [ ] Take the booking user from the access token instead of the request body
-- [ ] Return validation errors from booking requests (validator results are not yet checked)
+- [x] Take the booking user from the access token instead of the request body
+- [x] Validate booking requests, and return `409` when the slot is taken
 - [ ] Protect `/getUsers` behind authentication and role checks
 - [ ] Use RESTful routes (`GET /rooms`, `DELETE /rooms/{id}`) instead of POST for everything
-- [ ] Feature tests for booking clashes and role permissions
+- [x] Feature tests for bookings and clash detection
+- [ ] Feature tests for role permissions
 - [ ] Docker Compose setup (API + MySQL + frontend)
 - [ ] Screenshots of the dashboard and calendar in this README
 

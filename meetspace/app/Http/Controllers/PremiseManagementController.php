@@ -108,7 +108,7 @@ class PremiseManagementController extends Controller
                 'room_name' => $roomData['roomName'],
                 'room_capacity' => $roomData['roomCapacity'],
                 'room_charges' => $roomData['roomCharges'],
-                'campuses_id' => $campusId,
+                'campus_id' => $campusId,
             ]);
             $rooms[] = $room;
         }

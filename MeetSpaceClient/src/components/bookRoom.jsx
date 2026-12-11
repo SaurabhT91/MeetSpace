@@ -1,21 +1,18 @@
 import React, { useState } from "react";
-import { useSelector } from "react-redux"; // Import useSelector
+import { useDispatch } from "react-redux";
 import { useBookingRequestMutation } from "../services/bookMeetSpaceAPI";
-import {
-  setBookingAcknowledgement,
-  setError,
-} from "../slices/bookMeetSpaceSlice";
+import { setBookingAcknowledgement } from "../slices/bookMeetSpaceSlice";
 import { useNavigate } from "react-router-dom";
 
 function BookMeetingRoom({ roomId }) {
-  const user = useSelector((state) => state.auth.user); 
+  const dispatch = useDispatch();
+  const [error, setError] = useState(null);
   const [bookingDetails, setBookingDetails] = useState({
     roomId: roomId,
     date: "",
     startTime: "",
     endTime: "",
     duration: "",
-    user: user, 
   });
   const navigate = useNavigate();
 
@@ -23,17 +20,19 @@ function BookMeetingRoom({ roomId }) {
     setBookingDetails({ ...bookingDetails, [e.target.name]: e.target.value });
   };
 
-  const [bookingRequest] = useBookingRequestMutation();
+  const [bookingRequest, { isLoading }] = useBookingRequestMutation();
 
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
+    setError(null);
     try {
-      const response = await bookingRequest(bookingDetails);
-      setBookingAcknowledgement(response);
+      // unwrap() throws when the API refuses the booking (slot taken,
+      // invalid input), so we only leave the page on success.
+      const response = await bookingRequest(bookingDetails).unwrap();
+      dispatch(setBookingAcknowledgement(response));
       navigate("/dashboard");
-    } catch (error) {
-      console.error("Error booking room:", error);
-      setError(error.message);
+    } catch (err) {
+      setError(err.data?.message ?? "Could not book the room. Please try again.");
     }
   };
   return (
@@ -79,7 +78,10 @@ function BookMeetingRoom({ roomId }) {
           />
         </label>
         <br />
-        <button type="submit">Confirm Booking</button>
+        {error && <p className="error">{error}</p>}
+        <button type="submit" disabled={isLoading}>
+          Confirm Booking
+        </button>
       </form>
     </>
   );

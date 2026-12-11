@@ -14,7 +14,7 @@ function Dashboard() {
     data: bookingData,
     error,
     isLoading,
-  } = useFetchBookingDataQuery(user.id);
+  } = useFetchBookingDataQuery(user.id, { refetchOnMountOrArgChange: true });
 
   const handleLogout = () => {
     localStorage.clear();

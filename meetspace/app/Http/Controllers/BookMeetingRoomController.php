@@ -2,19 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\NotificationMailConsumer;
 use App\Mail\NotificationMailOwner;
-use Illuminate\Http\Request;
-
-use App\Models\User;
+use App\Models\Booking;
 use App\Models\Campus;
 use App\Models\Room;
-use App\Models\Booking;
-
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\NotificationMailConsumer;
 
 class BookMeetingRoomController extends Controller
 {
@@ -33,144 +29,109 @@ class BookMeetingRoomController extends Controller
 
     public function bookingRequest(Request $request)
     {
-
-        $validator = Validator::make(
-            $request->all(),
-            [
-
-                'roomsId' => ['required', 'string'],
-                'date' => ['required', 'date', 'min:3', 'max:50'],
-                'startTime' => ['required', 'time'],
-                'endTime' => ['required', 'time'],
-                'duration' => ['required', 'integer'],
-                'user.*.id' => ['required', 'string'],
-            ],
-            [
-                'roomsID.required' => 'Room ID is required',
-                'date.required' => 'Select a Date for booking',
-                'starTime.required' => 'Your meeting is starts at',
-                'endTime.required' => 'Your meeting ends at',
-                'duration.required' => 'Duration of meeting is required',
-                'user.*.id.required' => 'User ID is required',
-            ]
-        );
-
-
-        $startTimeClash = Booking::whereDate('date', $request->date)
-            ->where('room_id', '=', $request->roomId)
-            ->where('start_time', '<', $request->endTime)
-            ->where('end_time', '>', $request->startTime)
-            ->first();
-
-        $endTimeClash = Booking::whereDate('date', $request->date)
-            ->where('room_id', '=', $request->roomId)
-            ->where('start_time', '<', $request->endTime)
-            ->where('end_time', '>', $request->startTime)
-            ->first();
-        if ($startTimeClash or $endTimeClash) {
-
-            return response()->json(['message' => 'Sorry booking slot is not available']);
-        }
-
-        Booking::create([
-            "user_id" => $request->user['id'],
-            "room_id" => $request->roomId,
-            "date" => $request->date,
-            'start_time' => $request->startTime,
-            'end_time' => $request->endTime,
-            'duration' => $request->duration,
+        $data = $request->validate([
+            'roomId' => ['required', 'integer', 'exists:rooms,id'],
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'startTime' => ['required', 'date_format:H:i'],
+            'endTime' => ['required', 'date_format:H:i', 'after:startTime'],
+            'duration' => ['required', 'integer', 'min:1'],
+        ], [
+            'roomId.required' => 'Select a room to book.',
+            'roomId.exists' => 'This room does not exist.',
+            'date.after_or_equal' => 'The booking date cannot be in the past.',
+            'endTime.after' => 'The meeting must end after it starts.',
         ]);
 
+        $booking = DB::transaction(function () use ($data, $request) {
+            // Lock the room so two requests for the same slot can't both
+            // pass the clash check before either one is saved.
+            Room::whereKey($data['roomId'])->lockForUpdate()->first();
 
+            $clash = Booking::where('room_id', $data['roomId'])
+                ->whereDate('date', $data['date'])
+                ->where('start_time', '<', $data['endTime'])
+                ->where('end_time', '>', $data['startTime'])
+                ->exists();
 
-        $data = Booking::where('user_id', $request->user['id'])->first();
-        $user_id = $request->user['id'];
+            if ($clash) {
+                return null;
+            }
 
-        $this->BookingNotification($user_id, $data->toArray());
+            return Booking::create([
+                'user_id' => $request->user()->id,
+                'room_id' => $data['roomId'],
+                'date' => $data['date'],
+                'start_time' => $data['startTime'],
+                'end_time' => $data['endTime'],
+                'duration' => $data['duration'],
+            ]);
+        });
 
-        return response()->json(['message' => 'Booking created Successfully', 'Booking_data' => $data], 200);
+        if (! $booking) {
+            return response()->json(['message' => 'Sorry booking slot is not available'], 409);
+        }
+
+        $this->sendBookingEmails($booking);
+
+        return response()->json(['message' => 'Booking created Successfully', 'Booking_data' => $booking], 200);
     }
 
     public function bookingSchedule($id)
     {
+        $bookings = Booking::with('room.campus')
+            ->where('user_id', $id)
+            ->whereDate('date', '>=', today())
+            ->orderBy('date')
+            ->orderBy('start_time')
+            ->get()
+            ->map(fn (Booking $booking) => [
+                'bookings' => [
+                    'address' => $booking->room->campus->address,
+                    'name' => $booking->room->campus->name,
+                    'room' => $booking->room->room_name,
+                    'startTime' => $booking->start_time,
+                    'endTime' => $booking->end_time,
+                    'date' => $booking->date,
+                ],
+            ]);
 
-        $user = Auth::user();
-        
-        $ldate = date('Y-m-d');
-        $bookingData = Booking::where('user_id', $id)->whereDate('date', '>=', $ldate)->get();
-
-        $showData = [];
-        foreach ($bookingData as $data) {
-
-            $campusaddress =
-            $temp = Room::where('id', '=', $data['room_id'])->get('campuses_id');
-            $temp = $temp[0]['campuses_id'];
-            $campusaddress = Campus::where('id', $temp)->get('address');
-            $campusname = Campus::where('id', $temp)->get('name');
-            $roomName = Room::where('id', '=', $data['room_id'])->get('room_name');
-            $startTime = $data->start_time;
-            $endTime = $data->end_time;
-            $date = $data->date;
-
-            array_push($showData, [
-             'bookings' => [
-                'address'=>$campusaddress[0]['address'],
-                'name'=>$campusname[0]['name'],
-                'room' => $roomName[0]['room_name'],
-                'startTime' => $startTime,
-                'endTime' => $endTime,
-                'date' => $date]]);
-
-        }
-
-
-
-        return response()->json([$showData]);
+        return response()->json([$bookings]);
     }
 
-    public function BookingNotification($userID, array $bookingData){
+    /**
+     * Email the person who booked and the campus owner. The booking is
+     * already saved, so a mail failure is logged and not returned.
+     */
+    private function sendBookingEmails(Booking $booking): void
+    {
+        $consumer = $booking->user;
+        $campus = $booking->room->campus;
+        $owner = $campus->user;
 
-        Log::info($bookingData);
-
-        $consumerData = User::where('id', $userID)->first();
-        $consumerEmail = $consumerData['email'];
-        $campusID = Room::where('id', $bookingData['room_id'])->value('campuses_id'); 
-        $campusInfo = Campus::where('id', $campusID)->first();
-        $ownerData = User::where('id', $campusInfo['user_id'])->first();
-
-        $BookingData  = [
-            'bookingID' => $ownerData['id'],
-            'userID' => $bookingData['user_id'],
-            'userName' => $consumerData['name'], 
-            'campusName' => $campusInfo['name'],
-            'campusOwner' => $ownerData['name'],
-            'campusAddress' => $campusInfo['address'],
-            'RoomName' => Room::where('id', $bookingData['room_id'])->value('room_name'),
-            'Date' => $bookingData['date'],
-            'startTime' => $bookingData['start_time'],
-            'endTime' => $bookingData['end_time'],
+        $details = [
+            'bookingID' => $booking->id,
+            'userID' => $consumer->id,
+            'userName' => $consumer->name,
+            'campusName' => $campus->name,
+            'campusOwner' => $owner->name,
+            'campusAddress' => $campus->address,
+            'RoomName' => $booking->room->room_name,
+            'Date' => $booking->date,
+            'startTime' => $booking->start_time,
+            'endTime' => $booking->end_time,
         ];
 
-        Log::info($BookingData);
+        $mails = [
+            [$consumer->email, new NotificationMailConsumer($details)],
+            [$owner->email, new NotificationMailOwner($details)],
+        ];
 
-        try {
-            Mail::to($consumerEmail)->send(new NotificationMailConsumer($BookingData));
-        } catch (\Exception $e) {
-            Log::error('Failed to send email: ' . $e->getMessage());
-
-            return response()->json(['message' => 'Failed to send email'], 500);
+        foreach ($mails as [$to, $mail]) {
+            try {
+                Mail::to($to)->send($mail);
+            } catch (\Exception $e) {
+                Log::error("Failed to send email for booking {$booking->id}: ".$e->getMessage());
+            }
         }
-
-        try {
-            Mail::to($ownerData['email'])->send(new NotificationMailOwner($BookingData));
-        } catch (\Exception $e) {
-            Log::error('Failed to send email: ' . $e->getMessage());
-
-            return response()->json(['message' => 'Failed to send email'], 500);
-        }
-
-
-        return response()->json(['message' => 'Email sent successfully'], 200);
-
     }
 }
