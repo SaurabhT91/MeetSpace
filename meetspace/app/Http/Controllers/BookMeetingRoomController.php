@@ -76,8 +76,10 @@ class BookMeetingRoomController extends Controller
         return response()->json(['message' => 'Booking created Successfully', 'Booking_data' => $booking], 200);
     }
 
-    public function bookingSchedule($id)
+    public function bookingSchedule(Request $request, $id)
     {
+        abort_unless($request->user()->id === (int) $id, 403, 'You can only see your own bookings.');
+
         $bookings = Booking::with('room.campus')
             ->where('user_id', $id)
             ->whereDate('date', '>=', today())

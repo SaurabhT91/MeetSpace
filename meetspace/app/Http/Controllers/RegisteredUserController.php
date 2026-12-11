@@ -53,15 +53,6 @@ class RegisteredUserController extends Controller
             return response()->json(['error' => 'Not a registered user type'], 404);
         }
         
-        // $data  = User::all();
-        if(User::where('id', $request->id)->first()){
-            $data = User::where('user_type', $type_code)->get();
-        }
-
-        return response()->json($data);
-        
-
-
-
+        return response()->json(User::where('user_type', $type_code)->get());
     }
 }

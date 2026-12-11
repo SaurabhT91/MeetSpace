@@ -8,10 +8,10 @@ Built as a full-stack project: a **Laravel 11 REST API** secured with **Passport
 
 - Registration and login with OAuth2 access tokens (Laravel Passport)
 - Three roles: admin, owner, consumer
-- Owners add and remove campuses and rooms, and see everything they manage in one view
+- Owners add campuses and rooms, and only they can manage their own
 - Room booking with **time-slot clash detection** (overlapping bookings for the same room and date are refused)
 - "My bookings": a user's upcoming bookings with campus, address, room and time
-- Email invitations with a one-time token, and email notifications to both the owner and the person booking
+- Email invitations, and email notifications to both the owner and the person booking
 - Request debugging with Laravel Telescope in development
 
 ## Architecture
@@ -65,6 +65,8 @@ php artisan passport:install
 php artisan serve             # http://localhost:8000
 ```
 
+The seeder creates `admin@example.com`, `owner@example.com` and `consumer@example.com`, all with the password `password` (local use only).
+
 **Frontend**
 ```bash
 cd MeetSpaceClient
@@ -86,22 +88,26 @@ php artisan test
 | --- | --- | --- | --- |
 | POST | `/api/register` | – | Create an account |
 | POST | `/api/login` | – | Get an access token |
-| POST | `/api/addCampus`, `/api/removeCampus` | ✓ | Manage campuses |
-| POST | `/api/addRoom`, `/api/removeRoom` | ✓ | Manage rooms |
-| POST | `/api/ownersCampusAndRooms` | ✓ | Everything an owner manages |
+| POST | `/api/getUsers/{admins\|owners\|consumer}` | admin | List users by type |
+| POST | `/api/addCampus` | owner | Add a campus |
+| POST | `/api/addRoom` | owner | Add rooms to your own campus |
+| POST | `/api/ownersCampusAndRooms` | owner | Your campuses and their rooms |
 | POST | `/api/MeetingRoomsInformation` | ✓ | List campuses and rooms |
 | POST | `/api/bookingRequest` | ✓ | Book a room (clash-checked) |
-| POST | `/api/bookingSchedule/{id}` | ✓ | A user's upcoming bookings |
+| POST | `/api/bookingSchedule/{id}` | ✓ | Your own upcoming bookings |
 | POST | `/api/sendInvite` | ✓ | Email an invitation |
 
 ## Roadmap
 
 - [x] Take the booking user from the access token instead of the request body
 - [x] Validate booking requests, and return `409` when the slot is taken
-- [ ] Protect `/getUsers` behind authentication and role checks
+- [x] Restrict user lists to admins, and campus/room management to the owner
+- [ ] Remove campuses and rooms (the endpoints exist but do nothing yet)
+- [ ] Check the invitation token at registration, and take the role from the invite
+- [ ] Finish the Manage Campus page (editing timings and availability)
 - [ ] Use RESTful routes (`GET /rooms`, `DELETE /rooms/{id}`) instead of POST for everything
 - [x] Feature tests for bookings and clash detection
-- [ ] Feature tests for role permissions
+- [x] Feature tests for role permissions
 - [ ] Docker Compose setup (API + MySQL + frontend)
 - [ ] Screenshots of the dashboard and calendar in this README
 

@@ -40,7 +40,7 @@ class PremiseManagementController extends Controller
                 'name' => $validatedData['premiseName'],
                 'address' => $validatedData['premiseAddress'],
                 'meeting_rooms' => $validatedData['rooms'],
-                'user_id' => $request->id,
+                'user_id' => $request->user()->id,
             ]);
 
             // Return success response
@@ -93,9 +93,9 @@ class PremiseManagementController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        // Find the campus ID by premise name
+        // Find the campus by name, among the owner's own campuses
         $campusName = $request->campusName;
-        $campus = Campus::where('name', $campusName)->first();
+        $campus = Campus::where('user_id', $request->user()->id)->where('name', $campusName)->first();
         if (!$campus) {
             return response()->json(['errors' => 'Campus not found.'], 404);
         }
@@ -124,10 +124,7 @@ class PremiseManagementController extends Controller
     public function ownersCampusAndRooms(Request $request)
     {
         
-        $campuses = Campus::where('user_id', $request->ownerId)->get();
-
-        Log::info($campuses);
-
+        $campuses = Campus::where('user_id', $request->user()->id)->get();
 
         $campusesWithRooms = [];
 

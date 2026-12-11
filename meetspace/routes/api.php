@@ -20,26 +20,29 @@ use App\Http\Controllers\UserRegistrationController;
 */
 
 Route::post('/login',[RegisteredUserController::class, 'login'])->name('login');
-Route::post('/getUsers/{user_type}', [RegisteredUserController::class, 'users']);
 
 Route::post('/register', [UserRegistrationController::class, 'register']);
 
 
 Route::group(['middleware' => ['auth:api']], function () {
 
-    Route::post('/addCampus', [PremiseManagementController::class, 'addCampus']);
-    Route::post('/addRoom', [PremiseManagementController::class, 'addRoom']);
-    Route::post('/removeCampus', [PremiseManagementController::class, 'removeCampus']);
-    Route::post('/removeRoom', [PremiseManagementController::class, 'removeRoom']);
-    
+    Route::middleware('user_type:admin')->group(function () {
+        Route::post('/getUsers/{user_type}', [RegisteredUserController::class, 'users']);
+    });
+
+    Route::middleware('user_type:owner')->group(function () {
+        Route::post('/addCampus', [PremiseManagementController::class, 'addCampus']);
+        Route::post('/addRoom', [PremiseManagementController::class, 'addRoom']);
+        Route::post('/removeCampus', [PremiseManagementController::class, 'removeCampus']);
+        Route::post('/removeRoom', [PremiseManagementController::class, 'removeRoom']);
+        Route::post('/ownersCampusAndRooms', [PremiseManagementController::class, 'ownersCampusAndRooms']);
+    });
+
     Route::post('/sendInvite', [InvitationController::class, 'sendInvite']);
     
     Route::post('/MeetingRoomsInformation', [BookMeetingRoomController::class, 'meetingRoomInfo']);
     Route::post('/bookingRequest', [BookMeetingRoomController::class, 'bookingRequest']);
     Route::post('/bookingSchedule/{id}', [BookMeetingRoomController::class, 'bookingSchedule']);
-
-    //  to manage campus and rooms
-    Route::post('/ownersCampusAndRooms',[PremiseManagementController::class, 'ownersCampusAndRooms']);
 });
 
 

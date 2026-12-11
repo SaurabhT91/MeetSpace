@@ -15,26 +15,26 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         DB::table('users')->insert([[
-            'name' => 'Saurabh Tidgam',
-            'email' => 'saurabhtidgam@gmail.com',
-            'contact_number' => '9988783999',
+            'name' => 'Demo Admin',
+            'email' => 'admin@example.com',
+            'contact_number' => '9800000000',
             'address' => 'this is the default address',
             'user_type' => 'admin',
-            'password' => Hash::make('passwordST91'),
+            'password' => Hash::make('password'),
         ],[
-            'name' => 'Saurabh T',
-            'email' => 'saurabhtidgam1991@gmail.com',
-            'contact_number' => '9988783999',
+            'name' => 'Demo Owner',
+            'email' => 'owner@example.com',
+            'contact_number' => '9800000000',
             'address' => 'this is the default address',
             'user_type' => 'owner',
-            'password' => Hash::make('passwordST91'),        
+            'password' => Hash::make('password'),        
         ],[
-            'name' => 'saurabh tidgam',
-            'email' => 'saurabh@siddtech.com',
-            'contact_number' => '9988783999',
+            'name' => 'Demo Consumer',
+            'email' => 'consumer@example.com',
+            'contact_number' => '9800000000',
             'address' => 'this is the default address',
             'user_type' => 'consumer',
-            'password' => Hash::make('passwordST91'),        
+            'password' => Hash::make('password'),        
         ]]);
     }
 }
