@@ -1,5 +1,7 @@
 # MeetSpace
 
+[![CI](https://github.com/SaurabhT91/MeetSpace/actions/workflows/ci.yml/badge.svg)](https://github.com/SaurabhT91/MeetSpace/actions/workflows/ci.yml)
+
 A meeting-room booking app for organisations with several campuses. **Owners** register their campuses and rooms, invite people, and get notified of bookings; **consumers** browse rooms, book a slot, and see their upcoming bookings. Double-bookings are rejected.
 
 Built as a full-stack project: a **Laravel 11 REST API** secured with **Passport (OAuth2)** and a **React + Redux** single-page frontend.
@@ -82,6 +84,8 @@ cd meetspace
 php artisan passport:keys     # once
 php artisan test
 ```
+
+GitHub Actions runs the same 35 tests against **MySQL 8** on every push, after checking that the migrations and seeder load, and builds the React client.
 
 ## API overview
 
