@@ -59,7 +59,7 @@ class AccessControlTest extends TestCase
             'type' => 'admin',
             'password' => 'password123',
             'password_confirmation' => 'password123',
-        ])->assertStatus(400)->assertJsonPath('errors.type.0', 'Type input was not valid');
+        ])->assertStatus(400)->assertJsonPath('errors.token.0', 'An invite is required to register.');
 
         $this->assertDatabaseCount('users', 0);
     }

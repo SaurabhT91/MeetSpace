@@ -6,7 +6,8 @@ Built as a full-stack project: a **Laravel 11 REST API** secured with **Passport
 
 ## Features
 
-- Registration and login with OAuth2 access tokens (Laravel Passport)
+- Invite-only registration: admins invite owners, owners invite consumers, and the account type comes from the single-use invite (tokens are stored hashed)
+- Login with OAuth2 access tokens (Laravel Passport)
 - Three roles: admin, owner, consumer
 - Owners add campuses and rooms, and only they can manage their own
 - Room booking with **time-slot clash detection** (overlapping bookings for the same room and date are refused)
@@ -86,7 +87,7 @@ php artisan test
 
 | Method | Endpoint | Auth | Purpose |
 | --- | --- | --- | --- |
-| POST | `/api/register` | – | Create an account |
+| POST | `/api/register` | invite token | Create an account from an invite |
 | POST | `/api/login` | – | Get an access token |
 | POST | `/api/getUsers/{admins\|owners\|consumer}` | admin | List users by type |
 | POST | `/api/addCampus` | owner | Add a campus |
@@ -95,7 +96,7 @@ php artisan test
 | POST | `/api/MeetingRoomsInformation` | ✓ | List campuses and rooms |
 | POST | `/api/bookingRequest` | ✓ | Book a room (clash-checked) |
 | POST | `/api/bookingSchedule/{id}` | ✓ | Your own upcoming bookings |
-| POST | `/api/sendInvite` | ✓ | Email an invitation |
+| POST | `/api/sendInvite` | admin, owner | Email an invitation (admin → owner, owner → consumer) |
 
 ## Roadmap
 
@@ -103,7 +104,7 @@ php artisan test
 - [x] Validate booking requests, and return `409` when the slot is taken
 - [x] Restrict user lists to admins, and campus/room management to the owner
 - [ ] Remove campuses and rooms (the endpoints exist but do nothing yet)
-- [ ] Check the invitation token at registration, and take the role from the invite
+- [x] Check the invitation token at registration, and take the role from the invite
 - [ ] Finish the Manage Campus page (editing timings and availability)
 - [ ] Use RESTful routes (`GET /rooms`, `DELETE /rooms/{id}`) instead of POST for everything
 - [x] Feature tests for bookings and clash detection

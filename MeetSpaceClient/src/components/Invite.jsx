@@ -11,7 +11,6 @@ function SendInvite() {
   const { error: apiError } =
     useSelector((state) => state.invitationSlice) || {};
   const [inviteUser, { isLoading }] = useInviteUserMutation();
-  const user = useSelector((state) => state.auth.user);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -27,13 +26,20 @@ function SendInvite() {
     }
 
     try {
-      await inviteUser({ receivers_email, receivers_name, id: user.id, name: user.name, type: user.user_type}); 
+      await inviteUser({ receivers_email, receivers_name }).unwrap();
       alert("Invitation sent successfully!");
-      
+
       setEmail("");
       setName("");
     } catch (error) {
-      dispatch(setError(error.toString()));
+      const fieldErrors = error?.data?.errors;
+      dispatch(
+        setError(
+          fieldErrors
+            ? Object.values(fieldErrors).flat().join(" ")
+            : error?.data?.message || "Could not send the invite."
+        )
+      );
     }
   };
 

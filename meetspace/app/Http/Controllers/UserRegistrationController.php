@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
+use App\Models\Invite;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
@@ -16,10 +18,10 @@ class UserRegistrationController extends Controller
         try {
             $validatedData = $request->validate([
                 'name' => ['required', 'string', 'max:50', 'min:3'],
-                'email' => ['required', 'string', 'email:rfc,dns', 'max:255', Rule::unique(User::class)],
+                'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
                 'contactNumber' => ['required', 'regex:/^([0-9\s\-\+\(\)]*)$/', 'min:10'],
                 'address' => ['required', 'string', 'max:255', 'min:3'],
-                'type' => ['required', Rule::in(['owner', 'consumer'])],
+                'token' => ['required', 'string'],
                 'password' => ['required', 'confirmed', Password::defaults()],
             ], [
                 'name.required' => 'Name is required.',
@@ -36,24 +38,47 @@ class UserRegistrationController extends Controller
                 'address.min' => 'Address should contain minimum 3 characters.',
                 'password.required' => 'Password is required.',
                 'password.confirmed' => 'Passwords do not match.',
-                'type.in' => 'Type input was not valid',
+                'token.required' => 'An invite is required to register.',
             ]);
 
+            // The account type comes from the invite, never from the request,
+            // and each invite can only be used once, by the address it was sent to.
+            $registered = DB::transaction(function () use ($validatedData) {
+                $invite = Invite::findPending($validatedData['token']);
+                if ($invite) {
+                    $invite = Invite::whereKey($invite->id)->lockForUpdate()->first();
+                }
 
-            $user = User::create([
-                'name' => $validatedData['name'],
-                'email' => $validatedData['email'],
-                'contact_number' => $validatedData['contactNumber'],
-                'address' => $validatedData['address'],
-                'user_type' => $validatedData['type'],
-                'password' => Hash::make($validatedData['password']),
-            ]);
+                if (! $invite || $invite->invite_status !== 'pending') {
+                    return 'This invite is not valid or has already been used.';
+                }
 
-            
-            $response = response()->json(['message' => 'User registered successfully'], 200);
+                if (strcasecmp($invite->receivers_email, $validatedData['email']) !== 0) {
+                    return 'Register with the email address the invite was sent to.';
+                }
 
+                User::create([
+                    'name' => $validatedData['name'],
+                    'email' => $validatedData['email'],
+                    'contact_number' => $validatedData['contactNumber'],
+                    'address' => $validatedData['address'],
+                    'user_type' => $invite->invited_as,
+                    'password' => Hash::make($validatedData['password']),
+                ]);
 
-            return $response;
+                $invite->update(['invite_status' => 'accepted']);
+
+                return true;
+            });
+
+            if ($registered !== true) {
+                return response()->json([
+                    'error' => 'User registration failed',
+                    'errors' => ['token' => [$registered]],
+                ], 403);
+            }
+
+            return response()->json(['message' => 'User registered successfully'], 200);
         } catch (\Illuminate\Validation\ValidationException $e) {
 
             $errors = $e->validator->errors()->toArray();
@@ -61,7 +86,7 @@ class UserRegistrationController extends Controller
         } catch (\Exception $e) {
 
             Log::error('User registration failed: ' . $e->getMessage());
-            return response()->json(['error' => 'User registration failed', 'reason' => $e->getMessage()], 400);
+            return response()->json(['error' => 'User registration failed'], 500);
         }
     }
 }

@@ -17,7 +17,9 @@ function Registration() {
   const error = useSelector(selectRegistrationError);
 
   const { token } = useParams();
-  const [tokenWithoutType, type] = token.split("&type=");
+  // The link reads /registration/<token>&type=<role>; the server takes the
+  // role from the invite itself, so only the token is sent.
+  const [tokenWithoutType] = token.split("&type=");
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -39,7 +41,6 @@ function Registration() {
       password,
       password_confirmation: confirmPassword,
       token: tokenWithoutType,
-      type,
     };
 
     try {
@@ -141,6 +142,10 @@ function Registration() {
             </div>
           )}
         </div>
+        {error && error.token && (
+          <div className="error">{error.token.join(", ")}</div>
+        )}
+        {typeof error === "string" && <div className="error">{error}</div>}
         <button type="submit">Register</button>
       </form>
     </div>
